@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XO Studio｜圈圈叉叉設計遊樂場</title>
+  <meta name="description" content="結合商業設計美學、AI Minimax 對戰、無限消失模式與完整主題／關卡／紀錄資料管理（CRUD）的互動圈圈叉叉網頁遊戲。" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#play" class="brand" id="brand-home" aria-label="XO Studio">
+        <img src="assets/logo.svg" alt="XO Studio Logo" class="brand-logo" width="40" height="40" />
+        <div class="brand-text">
+          <span class="brand-title">XO Studio</span>
+          <span class="brand-sub" data-i18n="brandSub">圈圈叉叉設計遊樂場</span>
+        </div>
+      </a>
+
+      <nav class="main-nav" aria-label="Main Navigation">
+        <button class="nav-tab active" data-tab="play" type="button">
+          <span class="nav-icon" aria-hidden="true">🎮</span>
+          <span data-i18n="navPlay">遊戲對戰</span>
+        </button>
+        <button class="nav-tab" data-tab="themes" type="button">
+          <span class="nav-icon" aria-hidden="true">🎨</span>
+          <span data-i18n="navThemes">造型管理</span>
+          <span class="badge-crud">CRUD</span>
+        </button>
+        <button class="nav-tab" data-tab="levels" type="button">
+          <span class="nav-icon" aria-hidden="true">🧩</span>
+          <span data-i18n="navLevels">關卡編輯</span>
+          <span class="badge-crud">CRUD</span>
+        </button>
+        <button class="nav-tab" data-tab="history" type="button">
+          <span class="nav-icon" aria-hidden="true">📊</span>
+          <span data-i18n="navHistory">對戰紀錄</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <label class="lang-picker" data-i18n-title="tipLang" title="切換語言">
+          <span class="lang-globe" aria-hidden="true">🌐</span>
+          <select id="lang-select" class="lang-select" aria-label="Language">
+            <option value="zh-TW">繁體中文</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="id">Indonesia</option>
+          </select>
+        </label>
+        <button id="btn-sound" class="icon-btn" type="button" data-i18n-title="tipSound" title="切換音效" aria-label="切換音效">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-darkmode" class="icon-btn" type="button" data-i18n-title="tipDark" title="切換亮暗主題" aria-label="切換亮暗主題">
+          <span id="darkmode-icon">🌙</span>
+        </button>
+        <button id="btn-help" class="icon-btn" type="button" data-i18n-title="tipHelp" title="玩法與特色說明" aria-label="玩法與特色說明">
+          <span>❓</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== TAB 1: PLAY ==================== -->
+    <section id="tab-play" class="tab-panel active" aria-label="Play Lobby">
+      <div class="play-layout">
+        <!-- Left Column: Controls & Mode Selection -->
+        <aside class="panel control-panel">
+          <div class="panel-header">
+            <h2 data-i18n="settingsTitle">對戰設定</h2>
+            <span class="pill-tag" id="active-theme-pill">經典設計室</span>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" data-i18n="gameModeLabel">遊戲模式</label>
+            <div class="mode-grid" id="mode-selector" role="radiogroup">
+              <button type="button" class="mode-btn active" data-mode="classic">
+                <strong data-i18n="modeClassic">經典 3×3</strong>
+                <small data-i18n="modeClassicSub">三子連線決勝負</small>
+              </button>
+              <button type="button" class="mode-btn" data-mode="infinity">
+                <strong data-i18n="modeInfinity">無限流 3×3</strong>
+                <small data-i18n="modeInfinitySub">每人限 3 顆・永不平手</small>
+              </button>
+              <button type="button" class="mode-btn" data-mode="grid4">
+                <strong data-i18n="modeGrid4">進階 4×4</strong>
+                <small data-i18n="modeGrid4Sub">大棋盤四子連線</small>
+              </button>
+              <button type="button" class="mode-btn" data-mode="puzzle">
+                <strong data-i18n="modePuzzle">殘局挑戰</strong>
+                <small data-i18n="modePuzzleSub">障礙格與自訂關卡</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Puzzle Level Selector (visible only in puzzle mode) -->
+          <div class="control-group hidden" id="puzzle-selector-wrap">
+            <div class="label-row">
+              <label class="control-label" for="puzzle-select" data-i18n="selectLevel">選擇關卡</label>
+              <button type="button" class="link-btn" id="btn-goto-levels" data-i18n="manageLevels">管理關卡 →</button>
+            </div>
+            <select id="puzzle-select" class="input-select"></select>
+            <p class="puzzle-desc" id="puzzle-desc-text"></p>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" data-i18n="opponentLabel">對戰對象</label>
+            <div class="segmented" id="opponent-selector">
+              <button type="button" class="seg-btn active" data-opponent="ai" data-i18n="oppAI">🤖 對戰 AI</button>
+              <button type="button" class="seg-btn" data-opponent="pvp" data-i18n="oppPvP">👥 雙人同機</button>
+            </div>
+          </div>
+
+          <div class="control-group" id="ai-options-wrap">
+            <label class="control-label" data-i18n="aiDiffLabel">AI 難度</label>
+            <div class="segmented" id="difficulty-selector">
+              <button type="button" class="seg-btn" data-difficulty="easy" data-i18n="diffEasy">新手</button>
+              <button type="button" class="seg-btn active" data-difficulty="medium" data-i18n="diffMedium">進階</button>
+              <button type="button" class="seg-btn" data-difficulty="hard" data-i18n="diffHard">無敵</button>
+            </div>
+
+            <div class="sub-row">
+              <label class="control-label" style="margin-bottom:0;" data-i18n="playerSideLabel">玩家執子</label>
+              <div class="segmented compact" id="side-selector">
+                <button type="button" class="seg-btn active" data-side="X" data-i18n="sideFirst">先手 (X)</button>
+                <button type="button" class="seg-btn" data-side="O" data-i18n="sideSecond">後手 (O)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="label-row">
+              <label class="control-label" data-i18n="boardThemeLabel">棋盤造型主題</label>
+              <button type="button" class="link-btn" id="btn-goto-themes" data-i18n="customThemeLink">自訂造型 →</button>
+            </div>
+            <div class="theme-quick-list" id="theme-quick-list"></div>
+          </div>
+        </aside>
+
+        <!-- Center Column: Interactive Game Board -->
+        <section class="panel board-panel">
+          <!-- Status Banner -->
+          <div class="status-bar" id="status-bar">
+            <div class="turn-indicator" id="turn-indicator">
+              <span class="turn-dot" id="turn-dot"></span>
+              <span id="status-text">輪到 X 落子</span>
+            </div>
+            <div class="status-meta">
+              <span class="meta-chip" id="move-counter">第 0 步</span>
+              <span class="meta-chip hidden" id="infinity-badge" data-i18n="infinityBadge">♾️ 場上上限 3 顆</span>
+            </div>
+          </div>
+
+          <!-- Hint Banner -->
+          <div class="hint-banner hidden" id="hint-banner">
+            <span class="hint-icon">💡</span>
+            <span id="hint-text"></span>
+          </div>
+
+          <!-- The Board -->
+          <div class="board-stage" id="board-stage">
+            <div class="game-board size-3" id="game-board" role="grid" aria-label="Game Board"></div>
+          </div>
+
+          <!-- Board Action Controls -->
+          <div class="board-actions">
+            <button type="button" class="btn btn-secondary" id="btn-hint">
+              <span data-i18n="btnHint">💡 AI 提示</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-undo">
+              <span data-i18n="btnUndo">↩️ 悔棋</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="btn-restart">
+              <span data-i18n="btnRestart">🔄 重新開局</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Right Column: Scoreboard & Live Feed -->
+        <aside class="panel score-panel">
+          <div class="panel-header">
+            <h2 data-i18n="scoreTitle">即時戰績</h2>
+            <button type="button" class="link-btn" id="btn-reset-session" data-i18n="btnResetScore">歸零</button>
+          </div>
+
+          <div class="score-cards">
+            <div class="score-card score-x" id="score-card-x">
+              <div class="score-symbol" id="score-sym-x">X</div>
+              <div class="score-name" id="score-name-x">玩家 X</div>
+              <div class="score-val" id="score-val-x">0</div>
+            </div>
+            <div class="score-card score-draw">
+              <div class="score-symbol">＝</div>
+              <div class="score-name" data-i18n="drawLabel">平手</div>
+              <div class="score-val" id="score-val-draw">0</div>
+            </div>
+            <div class="score-card score-o" id="score-card-o">
+              <div class="score-symbol" id="score-sym-o">O</div>
+              <div class="score-name" id="score-name-o">AI (O)</div>
+              <div class="score-val" id="score-val-o">0</div>
+            </div>
+          </div>
+
+          <div class="streak-box" id="streak-box">
+            <span class="streak-label" data-i18n="streakLabel">目前連勝</span>
+            <strong class="streak-value" id="streak-value">尚未開胡</strong>
+          </div>
+
+          <div class="rules-callout" id="mode-rule-card">
+            <h3 id="mode-rule-title">經典 3×3 規則</h3>
+            <p id="mode-rule-desc"></p>
+          </div>
+
+          <div class="recent-mini">
+            <div class="label-row">
+              <span class="control-label" style="margin-bottom:0;" data-i18n="recentTitle">最近 3 場紀錄</span>
+              <button type="button" class="link-btn" id="btn-goto-history" data-i18n="viewAll">查看全部 →</button>
+            </div>
+            <ul class="mini-history-list" id="mini-history-list"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: THEME CRUD ==================== -->
+    <section id="tab-themes" class="tab-panel" aria-label="Theme Management">
+      <div class="section-hero">
+        <div>
+          <span class="eyebrow" data-i18n="themesEyebrow">DATA MANAGEMENT · CRUD</span>
+          <h1 data-i18n="themesTitle">棋盤造型主題管理</h1>
+          <p data-i18n="themesSubtitle">建立、編輯或刪除你專屬的圈圈叉叉視覺主題。所有變更自動保存於本機瀏覽器，並可一鍵套用、即時更新遊戲畫面。</p>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-secondary" id="btn-reset-themes" data-i18n="btnResetThemes">↺ 還原示範主題</button>
+          <button type="button" class="btn btn-primary" id="btn-new-theme" data-i18n="btnNewTheme">＋ 新增造型主題</button>
+        </div>
+      </div>
+
+      <div class="crud-layout">
+        <!-- Theme Form -->
+        <div class="panel crud-form-panel">
+          <div class="panel-header">
+            <h2 id="theme-form-title">新增造型主題</h2>
+            <button type="button" class="link-btn hidden" id="btn-cancel-theme-edit" data-i18n="btnCancelEdit">取消編輯</button>
+          </div>
+
+          <form id="theme-form" class="crud-form">
+            <input type="hidden" id="theme-id" />
+
+            <div class="form-field">
+              <label for="theme-name" data-i18n="lblThemeName">主題名稱 *</label>
+              <input type="text" id="theme-name" maxlength="28" data-i18n-placeholder="phThemeName" placeholder="例如：珍珠奶茶 vs 雞排" required />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="theme-x-symbol" data-i18n="lblXSym">先手 X 符號 *</label>
+                <input type="text" id="theme-x-symbol" maxlength="4" value="✕" required />
+                <div class="emoji-picks" data-target="theme-x-symbol">
+                  <button type="button">✕</button>
+                  <button type="button">🐱</button>
+                  <button type="button">🧋</button>
+                  <button type="button">☀️</button>
+                  <button type="button">🔥</button>
+                  <button type="button">◆</button>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="theme-o-symbol" data-i18n="lblOSym">後手 O 符號 *</label>
+                <input type="text" id="theme-o-symbol" maxlength="4" value="◯" required />
+                <div class="emoji-picks" data-target="theme-o-symbol">
+                  <button type="button">◯</button>
+                  <button type="button">🐶</button>
+                  <button type="button">🍗</button>
+                  <button type="button">🌙</button>
+                  <button type="button">💧</button>
+                  <button type="button">●</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="theme-x-name" data-i18n="lblXName">先手名稱</label>
+                <input type="text" id="theme-x-name" maxlength="16" data-i18n-placeholder="phXName" placeholder="例如：珍奶派" value="X" />
+              </div>
+              <div class="form-field">
+                <label for="theme-o-name" data-i18n="lblOName">後手名稱</label>
+                <input type="text" id="theme-o-name" maxlength="16" data-i18n-placeholder="phOName" placeholder="例如：雞排派" value="O" />
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-field">
+                <label for="theme-x-color" data-i18n="lblXColor">X 主色</label>
+                <input type="color" id="theme-x-color" value="#E85D4A" />
+              </div>
+              <div class="form-field">
+                <label for="theme-o-color" data-i18n="lblOColor">O 主色</label>
+                <input type="color" id="theme-o-color" value="#2F6FED" />
+              </div>
+              <div class="form-field">
+                <label for="theme-board-style" data-i18n="lblBoardStyle">棋盤底色</label>
+                <select id="theme-board-style" class="input-select">
+                  <option value="paper" data-i18n="stylePaper">美術館紙白</option>
+                  <option value="warm" data-i18n="styleWarm">暖奶油米黃</option>
+                  <option value="mint" data-i18n="styleMint">清新薄荷綠</option>
+                  <option value="ink" data-i18n="styleInk">深夜霓虹黑</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="theme-desc" data-i18n="lblThemeDesc">設計說明</label>
+              <input type="text" id="theme-desc" maxlength="60" data-i18n-placeholder="phThemeDesc" placeholder="簡短描述配色靈感或主題風格" />
+            </div>
+
+            <!-- Live Theme Preview -->
+            <div class="live-preview-box">
+              <span class="preview-label" data-i18n="livePreview">即時棋盤預覽</span>
+              <div class="mini-board-preview" id="theme-live-preview"></div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-full" id="btn-save-theme">儲存造型主題</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Theme List -->
+        <div class="panel crud-list-panel">
+          <div class="panel-header wrap-header">
+            <h2><span data-i18n="allThemesTitle">所有造型主題</span>（<span id="theme-count">0</span>）</h2>
+            <input type="search" id="theme-search" class="search-input" data-i18n-placeholder="phSearchTheme" placeholder="搜尋主題名稱或風格..." />
+          </div>
+          <div class="cards-grid" id="theme-cards-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LEVEL CRUD ==================== -->
+    <section id="tab-levels" class="tab-panel" aria-label="Level Editor">
+      <div class="section-hero">
+        <div>
+          <span class="eyebrow" data-i18n="themesEyebrow">DATA MANAGEMENT · CRUD</span>
+          <h1 data-i18n="levelsTitle">殘局關卡編輯器</h1>
+          <p data-i18n="levelsSubtitle">用互動畫筆自由擺放初始棋子與障礙格（🧱），設計專屬關卡並即時保存，按下「立即挑戰」就能直接開玩！</p>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-secondary" id="btn-reset-levels" data-i18n="btnResetLevels">↺ 還原示範關卡</button>
+          <button type="button" class="btn btn-primary" id="btn-new-level" data-i18n="btnNewLevel">＋ 建立新關卡</button>
+        </div>
+      </div>
+
+      <div class="crud-layout">
+        <!-- Level Editor Form -->
+        <div class="panel crud-form-panel">
+          <div class="panel-header">
+            <h2 id="level-form-title">建立新殘局關卡</h2>
+            <button type="button" class="link-btn hidden" id="btn-cancel-level-edit" data-i18n="btnCancelEdit">取消編輯</button>
+          </div>
+
+          <form id="level-form" class="crud-form">
+            <input type="hidden" id="level-id" />
+
+            <div class="form-field">
+              <label for="level-name" data-i18n="lblLevelName">關卡名稱 *</label>
+              <input type="text" id="level-name" maxlength="28" data-i18n-placeholder="phLevelName" placeholder="例如：雙重陷阱殘局" required />
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-field">
+                <label for="level-size" data-i18n="lblLevelSize">棋盤規格</label>
+                <select id="level-size" class="input-select">
+                  <option value="3" data-i18n="optSize3">3×3 棋盤</option>
+                  <option value="4" data-i18n="optSize4">4×4 棋盤</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="level-difficulty" data-i18n="lblLevelDiff">難度標籤</label>
+                <select id="level-difficulty" class="input-select">
+                  <option value="入門" data-i18n="diffBeginner">入門</option>
+                  <option value="進階" selected data-i18n="diffInter">進階</option>
+                  <option value="大師" data-i18n="diffMaster">大師</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="level-first" data-i18n="lblLevelFirst">起始先手</label>
+                <select id="level-first" class="input-select">
+                  <option value="X" data-i18n="sideFirst">先手 (X)</option>
+                  <option value="O" data-i18n="sideSecond">後手 (O)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="level-desc" data-i18n="lblLevelDesc">關卡簡介／攻略提示</label>
+              <input type="text" id="level-desc" maxlength="70" data-i18n-placeholder="phLevelDesc" placeholder="例如：避開中央障礙格，利用角落製造雙殺！" />
+            </div>
+
+            <!-- Interactive Brush Palette -->
+            <div class="form-field">
+              <div class="label-row">
+                <label data-i18n="lblEditorBoard">互動盤面編輯（點選畫筆再點格子）</label>
+                <button type="button" class="link-btn" id="btn-clear-editor-board" data-i18n="btnClearBoard">清空盤面</button>
+              </div>
+              <div class="brush-bar" id="brush-bar">
+                <button type="button" class="brush-btn active" data-brush="#" data-i18n="brushObstacle">🧱 障礙格</button>
+                <button type="button" class="brush-btn" data-brush="X" data-i18n="brushX">✕ 放 X</button>
+                <button type="button" class="brush-btn" data-brush="O" data-i18n="brushO">◯ 放 O</button>
+                <button type="button" class="brush-btn" data-brush="" data-i18n="brushClear">🧹 清除</button>
+              </div>
+              <div class="editor-board size-3" id="level-editor-board"></div>
+              <p class="form-error hidden" id="level-form-error"></p>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-full" id="btn-save-level">儲存關卡設定</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Level List -->
+        <div class="panel crud-list-panel">
+          <div class="panel-header wrap-header">
+            <h2><span data-i18n="allLevelsTitle">所有挑戰關卡</span>（<span id="level-count">0</span>）</h2>
+            <select id="level-filter-diff" class="input-select compact-select" aria-label="Filter Difficulty">
+              <option value="all" data-i18n="optAllDiff">全部難度</option>
+              <option value="入門" data-i18n="diffBeginner">入門</option>
+              <option value="進階" data-i18n="diffInter">進階</option>
+              <option value="大師" data-i18n="diffMaster">大師</option>
+            </select>
+          </div>
+          <div class="cards-grid" id="level-cards-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: MATCH HISTORY CRUD ==================== -->
+    <section id="tab-history" class="tab-panel" aria-label="Match History">
+      <div class="section-hero">
+        <div>
+          <span class="eyebrow" data-i18n="historyEyebrow">ANALYTICS &amp; RECORDS</span>
+          <h1 data-i18n="historyTitle">對戰紀錄與復盤管理</h1>
+          <p data-i18n="historySubtitle">每局結束自動記錄戰果，也支援手動新增線下對戰、編輯復盤備註或刪除測試資料。</p>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-secondary" id="btn-add-manual-record" data-i18n="btnAddRecord">＋ 手動新增紀錄</button>
+          <button type="button" class="btn btn-danger-ghost" id="btn-clear-history" data-i18n="btnClearHistory">🗑️ 清空全部紀錄</button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiTotal">累積對戰場次</span>
+          <strong class="kpi-value" id="kpi-total">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiXRate">X 勝率</span>
+          <strong class="kpi-value color-x" id="kpi-x-rate">0%</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiORate">O 勝率</span>
+          <strong class="kpi-value color-o" id="kpi-o-rate">0%</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiAvgMoves">平均結束步數</span>
+          <strong class="kpi-value" id="kpi-avg-moves">0</strong>
+        </div>
+      </div>
+
+      <!-- History Table Panel -->
+      <div class="panel history-panel">
+        <div class="panel-header wrap-header">
+          <h2><span data-i18n="historyListTitle">歷史對戰列表</span>（<span id="history-count">0</span>）</h2>
+          <div class="filter-bar">
+            <select id="history-filter-mode" class="input-select compact-select" aria-label="Filter Mode">
+              <option value="all" data-i18n="optAllModes">全部模式</option>
+              <option value="classic" data-i18n="modeClassic">經典 3×3</option>
+              <option value="infinity" data-i18n="modeInfinity">無限流 3×3</option>
+              <option value="grid4" data-i18n="modeGrid4">進階 4×4</option>
+              <option value="puzzle" data-i18n="modePuzzle">殘局挑戰</option>
+            </select>
+            <select id="history-filter-result" class="input-select compact-select" aria-label="Filter Result">
+              <option value="all" data-i18n="optAllResults">全部結果</option>
+              <option value="X" data-i18n="optXWin">X 獲勝</option>
+              <option value="O" data-i18n="optOWin">O 獲勝</option>
+              <option value="draw" data-i18n="optDraw">平手</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th data-i18n="thTime">時間</th>
+                <th data-i18n="thMode">模式</th>
+                <th data-i18n="thPlayers">對戰組合</th>
+                <th data-i18n="thResult">結果</th>
+                <th data-i18n="thMoves">步數</th>
+                <th data-i18n="thNote">復盤備註</th>
+                <th data-i18n="thActions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+          <div class="empty-state hidden" id="history-empty">
+            <p data-i18n="historyEmpty">目前還沒有符合條件的對戰紀錄，快去玩一局或手動新增吧！</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit / Add History Record Modal -->
+  <div class="modal-backdrop hidden" id="record-modal" role="dialog" aria-modal="true" aria-labelledby="record-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="record-modal-title">編輯對戰紀錄</h2>
+        <button type="button" class="icon-btn" id="btn-close-record-modal" aria-label="Close">✕</button>
+      </div>
+      <form id="record-form" class="crud-form">
+        <input type="hidden" id="record-id" />
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="record-mode" data-i18n="lblRecMode">遊戲模式</label>
+            <select id="record-mode" class="input-select">
+              <option value="classic" data-i18n="modeClassic">經典 3×3</option>
+              <option value="infinity" data-i18n="modeInfinity">無限流 3×3</option>
+              <option value="grid4" data-i18n="modeGrid4">進階 4×4</option>
+              <option value="puzzle" data-i18n="modePuzzle">殘局挑戰</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="record-winner" data-i18n="lblRecWinner">對戰結果</label>
+            <select id="record-winner" class="input-select">
+              <option value="X" data-i18n="optXWin">X 獲勝</option>
+              <option value="O" data-i18n="optOWin">O 獲勝</option>
+              <option value="draw" data-i18n="optDraw">平手</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="record-players" data-i18n="lblRecPlayers">對戰組合名稱 *</label>
+            <input type="text" id="record-players" maxlength="36" data-i18n-placeholder="phRecPlayers" placeholder="例如：玩家 vs 無敵 AI" required />
+          </div>
+          <div class="form-field">
+            <label for="record-moves" data-i18n="lblRecMoves">總步數</label>
+            <input type="number" id="record-moves" min="1" max="50" value="7" required />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="record-note" data-i18n="lblRecNote">復盤備註</label>
+          <input type="text" id="record-note" maxlength="70" data-i18n-placeholder="phRecNote" placeholder="記錄這場的精彩翻盤或失誤點" />
+        </div>
+        <div class="form-actions row-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-record-modal" data-i18n="btnCancel">取消</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btnSaveRecord">儲存紀錄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Help / About Modal -->
+  <div class="modal-backdrop hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="help-modal-title" data-i18n="helpTitle">歡迎來到 XO Studio｜玩法與特色</h2>
+        <button type="button" class="icon-btn" id="btn-close-help" aria-label="Close">✕</button>
+      </div>
+      <div class="help-content">
+        <div class="help-grid">
+          <div class="help-item">
+            <h3 data-i18n="help1Title">♾️ 無限流 3×3 模式</h3>
+            <p data-i18n="help1Desc"></p>
+          </div>
+          <div class="help-item">
+            <h3 data-i18n="help2Title">🤖 三段難度 AI 與智慧提示</h3>
+            <p data-i18n="help2Desc"></p>
+          </div>
+          <div class="help-item">
+            <h3 data-i18n="help3Title">🎨 造型主題管理（CRUD）</h3>
+            <p data-i18n="help3Desc"></p>
+          </div>
+          <div class="help-item">
+            <h3 data-i18n="help4Title">🧩 殘局關卡編輯器（CRUD）</h3>
+            <p data-i18n="help4Desc"></p>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions" style="margin-top: 16px;">
+        <button type="button" class="btn btn-primary btn-full" id="btn-help-ok" data-i18n="btnHelpOk">開始體驗遊戲！</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>XO Studio</strong> · <span data-i18n="brandSub">圈圈叉叉設計遊樂場</span></span>
+      <span data-i18n="footerRight">資料自動儲存於本機瀏覽器（localStorage）· 支援手機與桌機即時互動</span>
+    </div>
+  </footer>
+
+  <!-- Scripts (works seamlessly on both file:// and HTTP/Vercel) -->
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/sound.js"></script>
+  <script defer src="js/ai.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

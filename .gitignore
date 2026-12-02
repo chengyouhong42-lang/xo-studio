@@ -1,0 +1,15 @@
+# macOS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment & Secrets (NEVER commit to public repo)
+.env
+.env.*
+*.key
+*.pem
+
+# Private course deliverables (keep personal PDF, student info, keys outside public repo)
+private-deliverables/
+*.pdf
